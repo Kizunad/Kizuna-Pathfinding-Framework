@@ -33,6 +33,8 @@ GameTest 自动启动无客户端服务端，不需要手工启动 Minecraft。
 core 报告：`core/build/reports/tests/test/index.html`。
 GameTest XML：`fabric/build/gametest/build/gametest-results.xml`。
 安装包：`fabric/build/libs/kizuna-pathfinding-framework-fabric-0.1.0-SNAPSHOT.jar`。
+`fabric/build.gradle` 的 `clearNestedJarCache` 在每次 `remapJar` 前删除 `fabric/build/loom-cache/temp/modprocessing`：
+Loom 只按坐标复用这里的嵌套 JAR，SNAPSHOT 坐标不变时会把旧的 core JAR 打进发布 JAR。
 只安装普通 JAR，不安装 `-sources.jar` 或开发产物。
 
 新仓库在首次暂存前，`git diff --check` 不包含未跟踪文件；交付还须检查所有文本文件的行尾空白、
