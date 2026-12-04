@@ -1,10 +1,12 @@
 pluginManagement {
     repositories {
-        maven { url = 'https://maven.fabricmc.net/' }
         gradlePluginPortal()
         mavenCentral()
     }
 }
 
+// Java 版本与测试库版本由 Framework 的工作区脚本提供的版本目录 libs 统一给出。
+apply from: new File(rootDir.parentFile, 'Kizuna-Meridian-Mod-Framework/scripts/workspace.gradle')
+
 rootProject.name = 'kizuna-pathfinding-framework'
-include 'core', 'fabric'
+include 'core'

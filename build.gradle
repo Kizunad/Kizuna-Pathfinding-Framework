@@ -1,6 +1,5 @@
 plugins {
     id 'base'
-    id 'fabric-loom' version '1.6-SNAPSHOT' apply false
 }
 
 allprojects {
@@ -12,12 +11,12 @@ subprojects {
     apply plugin: 'java-library'
     repositories { mavenCentral() }
     java {
-        toolchain { languageVersion = JavaLanguageVersion.of(17) }
+        toolchain { languageVersion = JavaLanguageVersion.of(libs.versions.java.get()) }
         withSourcesJar()
     }
     base.archivesName = "${rootProject.name}-${project.name}"
     tasks.withType(JavaCompile).configureEach {
-        options.release = 17
+        options.release = libs.versions.java.get().toInteger()
         options.encoding = 'UTF-8'
         options.compilerArgs.add('-Xlint:deprecation')
     }
@@ -26,11 +25,11 @@ subprojects {
     }
     tasks.withType(JavaExec).configureEach {
         javaLauncher = javaToolchains.launcherFor {
-            languageVersion = JavaLanguageVersion.of(17)
+            languageVersion = JavaLanguageVersion.of(libs.versions.java.get())
         }
     }
 }
 
-tasks.named('assemble') { dependsOn ':core:assemble', ':fabric:assemble' }
-tasks.named('check') { dependsOn ':core:check', ':fabric:check' }
-tasks.named('clean') { dependsOn ':core:clean', ':fabric:clean' }
+tasks.named('assemble') { dependsOn ':core:assemble' }
+tasks.named('check') { dependsOn ':core:check' }
+tasks.named('clean') { dependsOn ':core:clean' }

@@ -32,6 +32,8 @@ public class AStarPlannerTest {
     private static final int BARRIER_HEIGHT = 5;
     private static final int DISTANT_ANCHOR = 100;
     private static final int SAFE_RADIUS = 10;
+    private static final int UNCAPPED_LOOKUPS = 50_000_000;
+    private static final int COST_LAYER_UNITS = 8;
     private static final int[][] DIRECTIONS = {
             {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
     private static final GridPos START = new GridPos(0, 1, 0);
@@ -544,6 +546,55 @@ public class AStarPlannerTest {
         assertEquals(SearchStatus.BUDGET_EXHAUSTED, result.status());
         assertEquals(units, result.workUnits());
         assertTrue(result.readCells() <= (units - result.visitedNodes()) * SearchBudget.CELL_READS_PER_UNIT);
+    }
+
+    @Test
+    public void customCapabilityCannotRepeatCachedLookupsPastTheBudget() {
+        // 单个节点里反复查已缓存的格子不产生新读取，几何计算上限仍要在这一个节点内截停。
+        int[] lookups = new int[1];
+        MoveCapability looper = new MoveCapability() {
+            @Override
+            public MoveKind kind() {
+                return new MoveKind("test:looper");
+            }
+
+            @Override
+            public List<MoveEdge> successors(ExpansionContext context) {
+                for (int index = 0; index < UNCAPPED_LOOKUPS; index++) {
+                    context.grid().cellAt(START);
+                    lookups[0]++;
+                }
+                return List.of();
+            }
+        };
+        int units = JUMP_HEIGHT;
+        NavRequest request = new NavRequest(START, NavGoals.point(START.offset(1, 0, 0)), PROFILE, List.of(),
+                new SearchBudget(units, SEARCH_RANGE));
+        NavResult result = new AStarPlanner(List.of(looper)).plan(flat(), request);
+        assertEquals(SearchStatus.BUDGET_EXHAUSTED, result.status());
+        assertEquals(1, result.visitedNodes());
+        assertTrue(lookups[0] > 0);
+        assertTrue(lookups[0] < units * SearchGrid.LOOKUPS_PER_UNIT);
+    }
+
+    @Test
+    public void costLayerCannotRepeatCachedLookupsPastTheBudget() {
+        // 代价层拿到的也是规划用的网格，逐段打分时反复查格子同样受上限约束。
+        int[] lookups = new int[1];
+        CostLayer looper = context -> {
+            for (int index = 0; index < UNCAPPED_LOOKUPS; index++) {
+                context.grid().cellAt(context.edge().to());
+                lookups[0]++;
+            }
+            return 0;
+        };
+        int units = COST_LAYER_UNITS;
+        NavRequest request = new NavRequest(START, NavGoals.point(START.offset(PLATFORM_END, 0, 0)), PROFILE,
+                List.of(looper), new SearchBudget(units, SEARCH_RANGE));
+        NavResult result = planner.plan(flat(), request);
+        assertEquals(SearchStatus.BUDGET_EXHAUSTED, result.status());
+        assertTrue(lookups[0] > 0);
+        assertTrue(lookups[0] < units * SearchGrid.LOOKUPS_PER_UNIT);
     }
 
     private static Cell shortBlock(double height) {
